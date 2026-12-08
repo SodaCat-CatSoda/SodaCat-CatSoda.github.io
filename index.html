@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Daniel Stepanyuk's C operating systems portfolio: process lifecycles, memory allocation, concurrent caching, and filesystem inspection.">
+  <title>Daniel Stepanyuk | Operating Systems Portfolio</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">Daniel Stepanyuk <small>SodaCat,CatSoda</small></a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#projects">Projects</a>
+        <a href="#approach">Approach</a>
+        <a href="#future">What’s next</a>
+        <a href="https://github.com/SodaCat-CatSoda">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="eyebrow">C · Linux · Operating systems</span>
+          <h1>Systems work, explained from the inside.</h1>
+          <p class="lead">I’m Daniel Stepanyuk, also known online as SodaCat or CatSoda. These four course projects show how I approached process lifecycles, memory management, concurrency, and filesystem consistency in C.</p>
+          <div class="actions">
+            <a class="button" href="#projects">Explore the projects</a>
+            <a class="button secondary" href="https://github.com/SodaCat-CatSoda">View GitHub profile</a>
+          </div>
+        </div>
+        <aside class="hero-aside" aria-label="Portfolio at a glance">
+          <p><strong>Focus</strong> Correctness at system boundaries</p>
+          <p><strong>Projects</strong> Four C operating systems builds</p>
+          <p><strong>Evidence</strong> Source, design decisions, test inputs, and observed output</p>
+          <p><strong>Contact</strong> <a href="https://github.com/SodaCat-CatSoda">SodaCat-CatSoda on GitHub</a></p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="projects">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Selected work</span>
+            <h2>Four projects, one systems thread</h2>
+          </div>
+          <p class="section-intro">Each case study separates my implementation from the course scaffold and shows a specific design challenge. The projects are ordered from process control through persistent storage.</p>
+        </div>
+        <div class="project-grid">
+          <article class="project-card">
+            <div class="card-top"><span class="project-number">01 / PROCESS</span><span class="tag">C11 · Linux</span></div>
+            <h3><a href="projects/process-lifecycle.html">Observing a process lifecycle</a></h3>
+            <p>Fork workers, replace their programs with <code>exec</code>, inspect zombie state through <code>/proc</code>, and reap every child without leaving stragglers on failure.</p>
+            <div class="card-links"><a href="projects/process-lifecycle.html">Read case study →</a><a href="https://github.com/SodaCat-CatSoda/os-process-lifecycle">Source repository ↗</a></div>
+          </article>
+          <article class="project-card">
+            <div class="card-top"><span class="project-number">02 / MEMORY</span><span class="tag">C11 · Allocation</span></div>
+            <h3><a href="projects/variable-size-cache.html">Managing a variable-size cache</a></h3>
+            <p>Place objects with first-fit or best-fit, split and coalesce memory blocks, and choose FIFO or clock victims when fragmented space cannot fit an update.</p>
+            <div class="card-links"><a href="projects/variable-size-cache.html">Read case study →</a><a href="https://github.com/SodaCat-CatSoda/variable-size-cache">Source repository ↗</a></div>
+          </article>
+          <article class="project-card">
+            <div class="card-top"><span class="project-number">03 / CONCURRENCY</span><span class="tag">C11 · pthreads</span></div>
+            <h3><a href="projects/concurrent-fetch-cache.html">Coalescing concurrent cache misses</a></h3>
+            <p>Let fast hits bypass slow backing fetches, merge overlapping requests for one key, bound concurrent I/O, and wake waiting threads during failure or shutdown.</p>
+            <div class="card-links"><a href="projects/concurrent-fetch-cache.html">Read case study →</a><a href="https://github.com/SodaCat-CatSoda/concurrent-fetch-cache">Source repository ↗</a></div>
+          </article>
+          <article class="project-card">
+            <div class="card-top"><span class="project-number">04 / STORAGE</span><span class="tag">C11 · VSFS</span></div>
+            <h3><a href="projects/vsfs-inspector.html">Inspecting a filesystem image</a></h3>
+            <p>Walk directories and indirect pointers in a read-only disk image, then cross-check bitmaps, block ownership, links, and cycles for corruption.</p>
+            <div class="card-links"><a href="projects/vsfs-inspector.html">Read case study →</a><a href="https://github.com/SodaCat-CatSoda/vsfs-inspector">Source repository ↗</a></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="approach">
+      <div class="container">
+        <span class="eyebrow">How I present the work</span>
+        <h2>Claims you can inspect</h2>
+        <div class="feature-list">
+          <div class="feature"><h3>Clear boundaries</h3><p>Each writeup states which files and helpers came from the course starter, and which behavior was implemented for the project.</p></div>
+          <div class="feature"><h3>Concrete tradeoffs</h3><p>Placement, lock scope, process state, and on-disk invariants are explained through the decisions visible in the code.</p></div>
+          <div class="feature"><h3>Honest verification</h3><p>Observed results are labeled as such. Where a Linux test run has not been recorded, the page identifies the available test commands without claiming a pass.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="future">
+      <div class="container future-box">
+        <div><span class="eyebrow">Room to grow</span><h2>Future projects</h2><p>This portfolio has space for more systems work. New entries can follow the same pattern: problem, implementation boundary, architecture, test evidence, and source code.</p></div>
+        <a class="button" href="https://github.com/SodaCat-CatSoda">Follow on GitHub ↗</a>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="container footer-inner"><p>© 2026 Daniel Stepanyuk · SodaCat,CatSoda</p><p><a href="https://github.com/SodaCat-CatSoda">GitHub &amp; contact</a></p></div></footer>
+</body>
+</html>

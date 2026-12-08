@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A C/Linux process lifecycle case study: fork, exec, zombie inspection through procfs, and waitpid cleanup.">
+  <title>Process Lifecycle | Daniel Stepanyuk</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="site-header"><div class="container header-inner">
+    <a class="brand" href="../index.html">Daniel Stepanyuk <small>SodaCat,CatSoda</small></a>
+    <nav class="nav-links" aria-label="Main navigation"><a href="../index.html#projects">Projects</a><a href="../index.html#approach">Approach</a><a href="../index.html#future">What’s next</a><a href="https://github.com/SodaCat-CatSoda">GitHub</a></nav>
+  </div></header>
+  <main>
+    <div class="page-hero"><div class="container narrow">
+      <div class="breadcrumbs"><a href="../index.html">Portfolio</a> / Project 1</div>
+      <span class="eyebrow">01 / Process control</span>
+      <h1>Observing a process lifecycle</h1>
+      <p class="lead">A Linux process controller that makes the transition from running child to zombie to reaped child visible and verifiable.</p>
+      <div class="page-meta"><span>C11</span><span>Linux procfs</span><span>fork / exec / waitpid</span></div>
+      <div class="actions"><a class="button" href="https://github.com/SodaCat-CatSoda/os-process-lifecycle">View source repository ↗</a><a class="button secondary" href="../index.html#projects">All projects</a></div>
+    </div></div>
+    <article class="article-wrap">
+      <section id="problem">
+        <h2>Problem and scope</h2>
+        <p>A parent can create children with <code>fork()</code> and replace their programs with <code>exec()</code>, but a child that exits remains in the process table as a zombie until its parent collects the status. This project turns that often invisible state into a controlled experiment: create <em>N</em> workers, observe each as a zombie, then reap and verify each one.</p>
+        <p>The course starter supplied argument parsing, a small worker executable, and a Makefile. My <code>proclab.c</code> implementation handles child creation, exec, procfs inspection, ordered reporting, exit-code checks, and cleanup when a step fails.</p>
+      </section>
+      <section id="architecture">
+        <h2>Architecture and decisions</h2>
+        <div class="system-flow" aria-label="Process lifecycle"><span>Validate N</span><b>→</b><span>Fork all children</span><b>→</b><span>Exec workers</span><b>→</b><span>Observe Z state</span><b>→</b><span>waitpid each child</span></div>
+        <p>The controller forks all children before it begins reaping. Each child executes <code>proclab-worker</code> with a distinct expected exit code, while the parent records the PID and expected status. This ordering preserves the interval in which each exited worker can be observed as a zombie.</p>
+        <p>Output is reported in child-index order even though operating-system scheduling and PIDs are nondeterministic. The parent waits for an observed <code>Z</code> state before calling <code>waitpid()</code> on that child, then compares the decoded exit status with its recorded expectation.</p>
+      </section>
+      <section id="edge-case">
+        <h2>Engineering challenge: reading procfs correctly</h2>
+        <p>The command-name field in <code>/proc/&lt;pid&gt;/stat</code> is enclosed in parentheses. Treating the whole line as ordinary whitespace-separated tokens can read the wrong state when the name contains spaces. The implementation locates the closing parenthesis and reads the state that follows it:</p>
+        <pre><code>char *open_paren = strchr(line, '(');
+char *close_paren = strrchr(line, ')');
+/* Validate field boundaries before reading the state. */
+*state_out = close_paren[2];</code></pre>
+        <p class="caption">Condensed from the supplied completed <code>proclab.c</code>; the source also checks bounds and malformed input.</p>
+        <p>Polling uses a monotonic-clock deadline rather than an unbounded wait. Interrupted sleeps and <code>waitpid()</code> calls retry on <code>EINTR</code>. If a later fork, observation, or reap fails, the cleanup path reaps children that remain.</p>
+      </section>
+      <section id="evidence">
+        <h2>Evidence and verification</h2>
+        <p>The source contains separate <code>SPAWN</code>, <code>ZOMBIE</code>, <code>REAP</code>, and <code>DONE</code> reports. A successful three-child run should end with <code>DONE spawned=3 reaped=3</code>, after three observations and three matching exit statuses.</p>
+        <pre><code>make
+./proclab 0
+./proclab 3</code></pre>
+        <div class="callout warm"><p><strong>Verification status:</strong> I inspected the completed source and its failure paths, but a Linux execution result has not been recorded in this portfolio. The project requires Linux because it reads <code>/proc</code>.</p></div>
+      </section>
+      <section id="provenance">
+        <h2>Provenance and next step</h2>
+        <p>The worker and build setup are instructor-provided scaffolding. The process controller was developed with AI assistance. A useful next test would inject an <code>exec</code> failure and confirm that the parent reaps every child already created.</p>
+      </section>
+      <div class="project-next"><a href="../index.html#projects">← All projects</a><a href="variable-size-cache.html">Next: Variable-size cache →</a></div>
+    </article>
+  </main>
+  <footer class="site-footer"><div class="container footer-inner"><p>© 2026 Daniel Stepanyuk · SodaCat,CatSoda</p><p><a href="https://github.com/SodaCat-CatSoda">GitHub &amp; contact</a></p></div></footer>
+</body>
+</html>

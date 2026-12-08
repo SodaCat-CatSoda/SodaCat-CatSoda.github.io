@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A C variable-size cache manager case study: first-fit and best-fit placement, block coalescing, FIFO and clock eviction.">
+  <title>Variable-Size Cache | Daniel Stepanyuk</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="site-header"><div class="container header-inner">
+    <a class="brand" href="../index.html">Daniel Stepanyuk <small>SodaCat,CatSoda</small></a>
+    <nav class="nav-links" aria-label="Main navigation"><a href="../index.html#projects">Projects</a><a href="../index.html#approach">Approach</a><a href="../index.html#future">What’s next</a><a href="https://github.com/SodaCat-CatSoda">GitHub</a></nav>
+  </div></header>
+  <main>
+    <div class="page-hero"><div class="container narrow">
+      <div class="breadcrumbs"><a href="../index.html">Portfolio</a> / Project 2</div>
+      <span class="eyebrow">02 / Memory management</span>
+      <h1>Managing a variable-size cache</h1>
+      <p class="lead">A fixed pool that must make room for different-sized objects while balancing placement speed, fragmentation, and eviction policy.</p>
+      <div class="page-meta"><span>C11</span><span>Embedded free list</span><span>FIFO / clock</span></div>
+      <div class="actions"><a class="button" href="https://github.com/SodaCat-CatSoda/variable-size-cache">View source repository ↗</a><a class="button secondary" href="../index.html#projects">All projects</a></div>
+    </div></div>
+    <article class="article-wrap">
+      <section id="problem">
+        <h2>Problem and scope</h2>
+        <p>Unlike a cache with equal-size slots, this one stores objects of varying sizes in one bounded byte pool. An object can fail to fit even when total free bytes look sufficient, because the free space is split into smaller holes. The project therefore combines an embedded block list with cache lookup and eviction policies.</p>
+        <p>The course starter supplied the trace driver, hash index, header definitions, test suite, and helper code. My completed <code>pool.c</code> and <code>cache.c</code> implement placement, splitting, freeing and coalescing, explicit GET/PUT behavior, replacement, and FIFO/clock eviction selection.</p>
+      </section>
+      <section id="architecture">
+        <h2>Architecture and tradeoffs</h2>
+        <div class="system-flow" aria-label="Cache insertion path"><span>PUT request</span><b>→</b><span>Find free block</span><b>→</b><span>Split if useful</span><b>→</b><span>Insert index entry</span></div>
+        <p><strong>Placement:</strong> First-fit returns the first free block large enough for the request. Best-fit scans the list and chooses the smallest adequate free block. First-fit reduces search work; best-fit may avoid consuming a much larger hole, although no policy eliminates fragmentation.</p>
+        <p><strong>Reclamation:</strong> Freeing a block checks the next and previous blocks and merges adjacent free space. An allocation only splits a block if the remainder can hold both a header and payload. Otherwise, it keeps the tiny remainder inside the allocated block.</p>
+        <p><strong>Eviction:</strong> FIFO chooses the oldest entry. Clock gives a referenced entry a second chance by clearing its reference bit and advancing the persistent hand. If allocation fails, the cache evicts one victim and retries; a large request may need several evictions before a contiguous hole exists.</p>
+      </section>
+      <section id="edge-case">
+        <h2>Engineering challenge: useful splits and safe updates</h2>
+        <p>A naive allocator can split off a remainder too small to hold its own header. The implementation aligns the requested size and checks the minimum remainder before making a new free block:</p>
+        <pre><code>size_t physical = round_up(requested, HEADER_ALIGNMENT);
+if (physical > block-&gt;size ||
+    block-&gt;size - physical &lt; MIN_BLOCK_SIZE)
+    return;</code></pre>
+        <p class="caption">Excerpt from <code>pool.c</code>. <code>MIN_BLOCK_SIZE</code> is a header plus at least one payload byte.</p>
+        <p>For an update, <code>cache.c</code> rejects an oversized new value <em>before</em> removing the old entry. That order preserves the previous value when an impossible replacement is requested.</p>
+      </section>
+      <section id="evidence">
+        <h2>Evidence and verification</h2>
+        <p>The supplied placement trace updates existing keys to create holes of different sizes, then inserts a new key. It is designed to expose the difference between first-fit and best-fit placement:</p>
+        <pre><code>PUT A 240
+PUT B 80
+PUT C 160
+PUT D 80
+PUT E 200
+PUT A 100
+PUT C 120
+PUT N 100</code></pre>
+        <p class="caption">From the provided <code>test_tr/placement.trace</code>. The repository also includes checks for splitting, coalescing, placement, and cache events.</p>
+        <pre><code>make
+./cachelab 1024 test_tr/placement.trace 1 -a first -e clock
+./cachelab 1024 test_tr/placement.trace 1 -a best -e clock
+make check</code></pre>
+        <div class="callout warm"><p><strong>Verification status:</strong> The source and supplied tests were inspected, but a successful Linux/POSIX test run has not yet been recorded in this portfolio.</p></div>
+      </section>
+      <section id="provenance">
+        <h2>Provenance and next step</h2>
+        <p>The driver, index, headers, and tests were supplied by the course. The allocator and cache handlers were developed with AI assistance. A useful follow-up is to compare first-fit and best-fit across many traces and measure external fragmentation, not just whether individual requests fit.</p>
+      </section>
+      <div class="project-next"><a href="process-lifecycle.html">← Previous: Process lifecycle</a><a href="concurrent-fetch-cache.html">Next: Concurrent cache →</a></div>
+    </article>
+  </main>
+  <footer class="site-footer"><div class="container footer-inner"><p>© 2026 Daniel Stepanyuk · SodaCat,CatSoda</p><p><a href="https://github.com/SodaCat-CatSoda">GitHub &amp; contact</a></p></div></footer>
+</body>
+</html>

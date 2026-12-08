@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A C11 pthreads cache case study covering lock scope, per-key request coalescing, bounded backing fetches, and shutdown wakeups.">
+  <title>Concurrent Fetch Cache | Daniel Stepanyuk</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="site-header"><div class="container header-inner">
+    <a class="brand" href="../index.html">Daniel Stepanyuk <small>SodaCat,CatSoda</small></a>
+    <nav class="nav-links" aria-label="Main navigation"><a href="../index.html#projects">Projects</a><a href="../index.html#approach">Approach</a><a href="../index.html#future">What’s next</a><a href="https://github.com/SodaCat-CatSoda">GitHub</a></nav>
+  </div></header>
+  <main>
+    <div class="page-hero"><div class="container narrow">
+      <div class="breadcrumbs"><a href="../index.html">Portfolio</a> / Project 3</div>
+      <span class="eyebrow">03 / Concurrency</span>
+      <h1>Coalescing concurrent cache misses</h1>
+      <p class="lead">A demand-fetching cache that coordinates threads by key while keeping slow backing-store calls outside the critical section.</p>
+      <div class="page-meta"><span>C11</span><span>pthreads</span><span>Condition variables</span><span>Fetch throttling</span></div>
+      <div class="actions"><a class="button" href="https://github.com/SodaCat-CatSoda/concurrent-fetch-cache">View source repository ↗</a><a class="button secondary" href="../index.html#projects">All projects</a></div>
+    </div></div>
+    <article class="article-wrap">
+      <section id="problem">
+        <h2>Problem and scope</h2>
+        <p>Project 2 only cached objects after an explicit <code>PUT</code>. In this project, an absent <code>GET</code> asks a slower simulated backing store for the object. Holding the cache mutex during that fetch would block unrelated hits; releasing it without shared state would let several threads fetch the same missing key at once.</p>
+        <p>The course supplied the pool, index, backing store, trace parser, worker dispatcher, and test oracle. My <code>cache.c</code> implements synchronization state, per-key in-flight records, fetch admission, GET/PUT coordination, shutdown wakeups, and cleanup. Some eviction helpers in that file were supplied by the starter.</p>
+      </section>
+      <section id="architecture">
+        <h2>Architecture and invariants</h2>
+        <div class="system-flow" aria-label="Concurrent miss lifecycle"><span>Check cache</span><b>→</b><span>Register in-flight key</span><b>→</b><span>Release lock for fetch</span><b>→</b><span>Publish result</span><b>→</b><span>Wake waiters</span></div>
+        <p>One mutex guards in-memory cache state: the index, pool, eviction list, counters, and table of in-flight keys. The first thread missing a key becomes its fetch owner. It registers the key before unlocking. Later threads requesting the same key wait on that record’s condition variable, so one fetch can serve the group.</p>
+        <p>A separate condition variable controls how many fetch owners can enter <code>backing_fetch()</code> at once. The code waits while <code>active_fetches</code> reaches <code>max_fetches</code>. Both this wait and the actual backing fetch release the cache mutex, letting completed fetches publish results and already-cached keys be served.</p>
+        <p>In-flight records carry reference counts. The owner can unlink a completed record while waiters still hold references to its outcome. Shutdown broadcasts to both admission waiters and per-key waiters so neither group remains asleep.</p>
+      </section>
+      <section id="edge-case">
+        <h2>Engineering challenge: avoid a throttle deadlock</h2>
+        <p>If a thread held the cache mutex while waiting for a free fetch slot, the fetchers already using every slot could not reacquire the mutex to finish and release one. The implementation waits on a condition variable, which atomically releases the mutex while sleeping, and runs the backing call with the mutex unlocked:</p>
+        <pre><code>while (sync-&gt;active_fetches &gt;= cache-&gt;max_fetches &amp;&amp; !sync-&gt;shutdown)
+    pthread_cond_wait(&amp;sync-&gt;throttle, &amp;sync-&gt;lock);
+
+/* After admission: do slow I/O outside the cache lock. */
+pthread_mutex_unlock(&amp;sync-&gt;lock);
+int rc = backing_fetch(req-&gt;key, &amp;fetched_size);
+pthread_mutex_lock(&amp;sync-&gt;lock);</code></pre>
+        <p class="caption">Condensed from the completed <code>cache.c</code>. The full function also handles shutdown, fetch failures, allocation, and waking coalesced requests.</p>
+      </section>
+      <section id="evidence">
+        <h2>Evidence and verification</h2>
+        <p>The supplied stampede trace requests the same absent key several times with multiple clients. Its purpose is to check that one in-flight record prevents overlapping fetches for that key:</p>
+        <pre><code>BACKING A 200 30
+BACKING B 100 5
+GET A
+GET A
+GET A
+GET A
+GET B
+GET A</code></pre>
+        <p class="caption">From the provided <code>test_tr/stampede.trace</code>. The supplied oracle also checks throttle, parallel-hit, failure, and shutdown cases.</p>
+        <pre><code>make
+./cachelab 1024 test_tr/stampede.trace 4 -f 2 -a first -e clock --barrier-start --jitter
+make test
+make test-stress</code></pre>
+        <div class="callout warm"><p><strong>Verification status:</strong> The concurrency paths were reviewed against the supplied tests, but a successful POSIX runtime, Helgrind, or Valgrind result has not yet been recorded in this portfolio.</p></div>
+      </section>
+      <section id="provenance">
+        <h2>Provenance and next step</h2>
+        <p>The driver, allocator, index, backing simulation, and tests were provided by the course. The synchronization implementation was developed with AI assistance, as noted in the source. The next step is repeated stress testing under different thread schedules and a data-race pass with Helgrind.</p>
+      </section>
+      <div class="project-next"><a href="variable-size-cache.html">← Previous: Variable-size cache</a><a href="vsfs-inspector.html">Next: VSFS inspector →</a></div>
+    </article>
+  </main>
+  <footer class="site-footer"><div class="container footer-inner"><p>© 2026 Daniel Stepanyuk · SodaCat,CatSoda</p><p><a href="https://github.com/SodaCat-CatSoda">GitHub &amp; contact</a></p></div></footer>
+</body>
+</html>
